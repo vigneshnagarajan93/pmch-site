@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import type * as THREE from "three";
 
 export default function PMCHSite() {
   useEffect(() => {
@@ -13,7 +14,7 @@ export default function PMCHSite() {
       import("lenis"),
     ]).then(([gsapMod, { ScrollTrigger }, { ScrollToPlugin }, THREE, lenisMod]) => {
       const gsap = gsapMod.gsap ?? gsapMod.default;
-      const Lenis = lenisMod.default ?? lenisMod.Lenis;
+      const Lenis = lenisMod.default;
 
       gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
 
