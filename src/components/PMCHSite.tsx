@@ -104,21 +104,40 @@ export default function PMCHSite() {
           const pt2 = new THREE.PointLight(0xc8a96e, 2, 15); pt2.position.set(-5, 2, 2); scene.add(pt2);
 
           const group = new THREE.Group(); scene.add(group);
-          const geo = new THREE.SphereGeometry(1, 64, 64);
-          const tealMat = new THREE.MeshPhongMaterial({ color: 0x0d7377, specular: 0x14a0a5, shininess: 120, transparent: true, opacity: 0.92 });
-          const goldMat = new THREE.MeshPhongMaterial({ color: 0xc8a96e, specular: 0xfff0d0, shininess: 160, transparent: true, opacity: 0.85 });
-          const wireMat = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, wireframe: true });
+          const tealMat = new THREE.MeshPhongMaterial({ color: 0x0d7377, specular: 0x14a0a5, shininess: 140, transparent: true, opacity: 0.9 });
+          const goldMat = new THREE.MeshPhongMaterial({ color: 0xc8a96e, specular: 0xfff0d0, shininess: 180, transparent: true, opacity: 0.85 });
+          const whiteMat = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, wireframe: true });
 
-          const orbData: { mesh: THREE.Mesh; speed: number; t: number }[] = [];
-          ([
-            [tealMat, 0.55, [2.5, 0.5, 0], 0.0007],
-            [goldMat, 0.35, [-2.8, 1.2, -0.5], 0.001],
-            [tealMat, 0.25, [1, -2, 0.5], 0.0012],
-            [wireMat, 1.5, [0, 0, -1.5], 0.0003],
-            [goldMat, 0.18, [-1.5, -1, 1], 0.0015],
-          ] as [THREE.Material, number, [number, number, number], number][]).forEach(([mat, scale, pos, speed]) => {
-            const m = new THREE.Mesh(geo, mat); m.scale.setScalar(scale); m.position.set(...pos); group.add(m);
-            orbData.push({ mesh: m, speed, t: Math.random() * Math.PI * 2 });
+          /* Medical cross helper — two overlapping boxes */
+          const makeCross = (mat: THREE.Material, size: number) => {
+            const g = new THREE.Group();
+            const h = new THREE.Mesh(new THREE.BoxGeometry(size * 3, size, size * 0.6), mat);
+            const v = new THREE.Mesh(new THREE.BoxGeometry(size, size * 3, size * 0.6), mat);
+            g.add(h, v); return g;
+          };
+          /* Pill / capsule helper — cylinder + two half-spheres */
+          const makePill = (mat: THREE.Material, r: number, len: number) => {
+            const g = new THREE.Group();
+            g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 32), mat));
+            const capGeo = new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+            const capT = new THREE.Mesh(capGeo, mat); capT.position.y = len / 2;
+            const capB = new THREE.Mesh(capGeo, mat); capB.position.y = -len / 2; capB.rotation.x = Math.PI;
+            g.add(capT, capB); return g;
+          };
+
+          const orbData: { mesh: THREE.Group | THREE.Mesh; speed: number; t: number; baseY: number }[] = [];
+
+          const medObjects: [THREE.Group | THREE.Mesh, [number,number,number], number][] = [
+            [makeCross(tealMat, 0.18),        [ 2.8,  0.6,  0.2],  0.0006],
+            [makeCross(goldMat, 0.12),        [-2.6,  1.4, -0.4],  0.0009],
+            [makePill(tealMat, 0.14, 0.55),   [ 1.2, -1.8,  0.6],  0.0011],
+            [makePill(goldMat, 0.10, 0.42),   [-1.4, -0.8,  1.2],  0.0014],
+            [makeCross(whiteMat, 0.35),       [ 0.2,  0.1, -1.8],  0.0004],
+            [makePill(tealMat, 0.08, 0.32),   [ 3.2, -1.2,  0.0],  0.0018],
+          ];
+          medObjects.forEach(([obj, pos, speed]) => {
+            obj.position.set(...pos); group.add(obj);
+            orbData.push({ mesh: obj, speed, t: Math.random() * Math.PI * 2, baseY: pos[1] });
           });
 
           /* DNA helix */
@@ -146,8 +165,13 @@ export default function PMCHSite() {
 
           const animate = () => {
             requestAnimationFrame(animate);
-            orbData.forEach(o => { o.t += o.speed * 60; o.mesh.position.y += Math.sin(o.t) * 0.004; o.mesh.rotation.x += o.speed * 20; o.mesh.rotation.y += o.speed * 30; });
-            group.rotation.y += 0.0015; dnaGroup.rotation.y += 0.005;
+            orbData.forEach(o => {
+              o.t += o.speed * 60;
+              o.mesh.position.y = o.baseY + Math.sin(o.t) * 0.12;
+              o.mesh.rotation.x += o.speed * 18;
+              o.mesh.rotation.y += o.speed * 25;
+            });
+            group.rotation.y += 0.001; dnaGroup.rotation.y += 0.005;
             dnaGroup.position.x = -1 + mouseX * 0.15; dnaGroup.position.y = mouseY * -0.1;
             camera.position.x += (mouseX * 0.3 - camera.position.x) * 0.05;
             camera.position.y += (-mouseY * 0.2 - camera.position.y) * 0.05;
@@ -172,19 +196,67 @@ export default function PMCHSite() {
           const dl1 = new THREE.DirectionalLight(0x0d7377, 2); dl1.position.set(3, 5, 3); scene.add(dl1);
           const dl2 = new THREE.DirectionalLight(0xc8a96e, 1.5); dl2.position.set(-3, -2, 2); scene.add(dl2);
 
-          const tkGeo = new THREE.TorusKnotGeometry(1.1, 0.32, 180, 20, 2, 3);
-          const tkMat = new THREE.MeshPhongMaterial({ color: 0x0d7377, specular: 0xaaffff, shininess: 200, transparent: true, opacity: 0.82 });
-          const tk = new THREE.Mesh(tkGeo, tkMat); scene.add(tk);
-          const wf = new THREE.Mesh(new THREE.TorusKnotGeometry(1.1, 0.34, 120, 14, 2, 3), new THREE.MeshPhongMaterial({ color: 0x14a0a5, wireframe: true, transparent: true, opacity: 0.12 }));
-          scene.add(wf);
+          /* ── ECG / heartbeat line ── */
+          const ecgPoints: THREE.Vector3[] = [];
+          const ecgSegs = 200;
+          const ecgFunc = (x: number) => {
+            const t = ((x + 3) / 6) % 1;
+            if (t < 0.30) return 0;
+            if (t < 0.35) return (t - 0.30) / 0.05 * 0.15;
+            if (t < 0.40) return 0.15 - (t - 0.35) / 0.05 * 0.15;
+            if (t < 0.44) return -(t - 0.40) / 0.04 * 0.35;
+            if (t < 0.47) return -0.35 + (t - 0.44) / 0.03 * 1.6;
+            if (t < 0.50) return 1.25 - (t - 0.47) / 0.03 * 1.8;
+            if (t < 0.54) return -0.55 + (t - 0.50) / 0.04 * 0.75;
+            if (t < 0.60) return 0.20 - (t - 0.54) / 0.06 * 0.20;
+            return 0;
+          };
+          for (let i = 0; i <= ecgSegs; i++) {
+            const x = -3 + (i / ecgSegs) * 6;
+            ecgPoints.push(new THREE.Vector3(x, ecgFunc(x) * 0.85, 0));
+          }
+          const ecgCurve = new THREE.CatmullRomCurve3(ecgPoints);
+          const ecgTube = new THREE.Mesh(
+            new THREE.TubeGeometry(ecgCurve, 400, 0.025, 8, false),
+            new THREE.MeshPhongMaterial({ color: 0x0d7377, specular: 0x14a0a5, shininess: 180, transparent: true, opacity: 0.9 })
+          );
+          scene.add(ecgTube);
 
+          /* Glowing pulse dot that travels along the ECG */
+          const pulseDot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.07, 16, 16),
+            new THREE.MeshPhongMaterial({ color: 0xc8a96e, emissive: 0xc8a96e, emissiveIntensity: 0.6 })
+          );
+          scene.add(pulseDot);
+
+          /* Background particle cloud */
           const pts: number[] = [];
-          for (let i = 0; i < 900; i++) { const phi = Math.acos(1 - 2 * Math.random()); const th = 2 * Math.PI * Math.random(); const r = 1.8 + Math.random() * 0.6; pts.push(r * Math.sin(phi) * Math.cos(th), r * Math.sin(phi) * Math.sin(th), r * Math.cos(phi)); }
+          for (let i = 0; i < 600; i++) {
+            pts.push((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 3 - 1);
+          }
           const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-          scene.add(new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x14a0a5, size: 0.025, transparent: true, opacity: 0.5 })));
+          scene.add(new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x14a0a5, size: 0.018, transparent: true, opacity: 0.35 })));
 
+          /* Floating medical cross in background */
+          const crossArm = new THREE.BoxGeometry(0.55, 0.18, 0.08);
+          const crossMat = new THREE.MeshPhongMaterial({ color: 0x14a0a5, transparent: true, opacity: 0.18 });
+          const crossGroup = new THREE.Group();
+          crossGroup.add(new THREE.Mesh(crossArm, crossMat));
+          const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 0.08), crossMat);
+          crossGroup.add(crossV);
+          crossGroup.position.set(2.5, 1.2, -1); scene.add(crossGroup);
+
+          let pulseT = 0;
           window.addEventListener("resize", () => { const w2 = parent.offsetWidth; const h2 = parent.offsetHeight || 520; camera.aspect = w2 / h2; camera.updateProjectionMatrix(); renderer.setSize(w2, h2); });
-          const animate = () => { requestAnimationFrame(animate); tk.rotation.x += 0.004; tk.rotation.y += 0.006; wf.rotation.x -= 0.003; wf.rotation.y -= 0.005; renderer.render(scene, camera); };
+          const animate = () => {
+            requestAnimationFrame(animate);
+            pulseT = (pulseT + 0.004) % 1;
+            const pt = ecgCurve.getPoint(pulseT);
+            pulseDot.position.copy(pt);
+            crossGroup.rotation.z += 0.004;
+            ecgTube.position.x = Math.sin(Date.now() * 0.0003) * 0.05;
+            renderer.render(scene, camera);
+          };
           animate();
         })();
 
@@ -230,6 +302,40 @@ export default function PMCHSite() {
         // Section headings
         document.querySelectorAll<HTMLElement>(".section-h2").forEach(h => gsap.fromTo(h, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.9, ease: "power3.out", scrollTrigger: { trigger: h, start: "top 85%" } }));
 
+        // ── Deep parallax on sections ──
+        // Highlights bg shifts up slowly
+        gsap.to("#highlights", {
+          backgroundPositionY: "30%",
+          ease: "none",
+          scrollTrigger: { trigger: "#highlights", start: "top bottom", end: "bottom top", scrub: true },
+        });
+        // Services section — stars/particles drift
+        gsap.to("#services .section-inner", {
+          y: -40,
+          ease: "none",
+          scrollTrigger: { trigger: "#services", start: "top bottom", end: "bottom top", scrub: 1.5 },
+        });
+        // Section labels slide in from left with parallax
+        document.querySelectorAll<HTMLElement>(".section-label").forEach(el => {
+          gsap.fromTo(el, { x: -30, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 88%" } });
+        });
+        // About visual deeper parallax
+        gsap.to(".about-visual", {
+          y: -30,
+          ease: "none",
+          scrollTrigger: { trigger: "#about", start: "top bottom", end: "bottom top", scrub: 2 },
+        });
+        // Insurance logos stagger + drift
+        gsap.fromTo(".insurance-logos", { y: 40 }, { y: 0, ease: "none", scrollTrigger: { trigger: ".insurance-logos", start: "top bottom", end: "top center", scrub: 1 } });
+        // Testimonials cards stagger in with y parallax
+        gsap.utils.toArray<HTMLElement>(".testimonial-card").forEach((el, i) => {
+          gsap.fromTo(el,
+            { opacity: 0, y: 60 },
+            { opacity: 1, y: 0, duration: 0.8, delay: i * 0.12, ease: "power3.out",
+              scrollTrigger: { trigger: el, start: "top 88%" } }
+          );
+        });
+
         /* FAQ accordion */
         document.querySelectorAll<HTMLButtonElement>(".faq-q").forEach(btn => {
           btn.addEventListener("click", () => {
@@ -266,6 +372,7 @@ export default function PMCHSite() {
           <li><a href="#about">About</a></li>
           <li><a href="#services">Services</a></li>
           <li><a href="#insurance">Insurance</a></li>
+          <li><a href="#testimonials">Reviews</a></li>
           <li><a href="#contact">Contact</a></li>
           <li><a href="#contact" className="nav-cta">Book Visit →</a></li>
         </ul>
@@ -309,7 +416,7 @@ export default function PMCHSite() {
         {[
           { count: 24,   label: "Hours Open Daily" },
           { count: 5,    label: "Insurance Partners" },
-          { count: 1000, label: "Patients Served", suffix: "+" },
+          { count: 1000, label: "Patients Per Week", suffix: "+" },
           { count: 7,    label: "Days a Week" },
         ].map(({ count, label, suffix }) => (
           <div className="stat-item" key={label}>
@@ -433,6 +540,60 @@ export default function PMCHSite() {
             ))}
           </div>
           <p className="insurance-note">* Patients are advised to contact our billing desk to confirm current policy coverage.</p>
+        </div>
+      </section>
+
+      {/* Testimonials */}
+      <section id="testimonials" style={{ background: "var(--navy)", overflow: "hidden", position: "relative" }}>
+        {/* Subtle ECG line watermark */}
+        <div style={{ position: "absolute", inset: 0, opacity: 0.04, backgroundImage: "repeating-linear-gradient(90deg, transparent, transparent 40px, var(--teal-lt) 40px, var(--teal-lt) 41px)", pointerEvents: "none" }} />
+        <div className="section-inner">
+          <div className="section-label" style={{ color: "var(--teal-lt)" }}>
+            <span style={{ background: "var(--teal-lt)", display: "inline-block", width: 28, height: 1.5 }} />
+            Patient Reviews
+          </div>
+          <h2 className="section-h2" style={{ color: "white" }}>
+            What our <em>patients say</em>
+          </h2>
+          {/* Google rating badge */}
+          <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginTop: "1rem", marginBottom: "3rem", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: ".5rem", background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 100, padding: ".5rem 1.1rem" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="#fbbc05"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              <span style={{ color: "white", fontWeight: 700, fontSize: ".95rem" }}>3.6</span>
+              <span style={{ color: "rgba(255,255,255,.45)", fontSize: ".8rem" }}>41 reviews on Google</span>
+            </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1.5rem" }}>
+            {[
+              { name: "mg Sankar", date: "4 weeks ago", stars: 5, text: "I think this is the best hospital for Palladam. Dr. Prasath sir is a good and calm person — treatment is also very good." },
+              { name: "Baggio Raj", date: "7 months ago", stars: 5, text: "Affordable and experienced surgeon. He saved my mother's finger without cutting it. For diabetic wounds, please consult — highly recommend." },
+              { name: "Dream Solution", date: "1 month ago", stars: 5, text: "Good treatment from Prasath sir. Very professional, patient-first approach. Grateful for the care provided to our family." },
+            ].map(({ name, date, stars, text }) => (
+              <div className="testimonial-card" key={name} style={{ background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 20, padding: "2rem", display: "flex", flexDirection: "column", gap: "1rem", opacity: 0, transform: "translateY(60px)" }}>
+                {/* Stars */}
+                <div style={{ display: "flex", gap: 3 }}>
+                  {Array.from({ length: stars }).map((_, i) => (
+                    <svg key={i} width="16" height="16" viewBox="0 0 24 24" fill="#c8a96e"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                  ))}
+                </div>
+                {/* Text */}
+                <p style={{ fontSize: ".9rem", lineHeight: 1.75, color: "rgba(255,255,255,.7)", fontStyle: "italic", flex: 1 }}>"{text}"</p>
+                {/* Author */}
+                <div style={{ display: "flex", alignItems: "center", gap: ".75rem", borderTop: "1px solid rgba(255,255,255,.06)", paddingTop: "1rem" }}>
+                  <div style={{ width: 38, height: 38, borderRadius: "50%", background: "linear-gradient(135deg, var(--teal), var(--teal-lt))", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, color: "white", fontSize: ".85rem", flexShrink: 0 }}>
+                    {name.charAt(0)}
+                  </div>
+                  <div>
+                    <div style={{ color: "white", fontWeight: 600, fontSize: ".88rem" }}>{name}</div>
+                    <div style={{ color: "rgba(255,255,255,.35)", fontSize: ".75rem", marginTop: ".1rem" }}>{date} · Google Maps</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p style={{ marginTop: "2rem", fontSize: ".82rem", color: "rgba(255,255,255,.3)", fontStyle: "italic" }}>
+            Reviews sourced from Google Maps. Verified patient experiences.
+          </p>
         </div>
       </section>
 
